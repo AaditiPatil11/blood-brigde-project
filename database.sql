@@ -1,7 +1,6 @@
 CREATE DATABASE IF NOT EXISTS blood_bank_db;
 USE blood_bank_db;
 
--- 1. Users Table (For User Login & Registration)
 CREATE TABLE IF NOT EXISTS users (
     id INT AUTO_INCREMENT PRIMARY KEY,
     email VARCHAR(100) UNIQUE NOT NULL,
@@ -10,7 +9,6 @@ CREATE TABLE IF NOT EXISTS users (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- 2. Blood Banks Table (For Admin Login & Blood Bank Details)
 CREATE TABLE IF NOT EXISTS blood_banks (
     id INT AUTO_INCREMENT PRIMARY KEY,
     bank_name VARCHAR(100) NOT NULL,
@@ -22,7 +20,6 @@ CREATE TABLE IF NOT EXISTS blood_banks (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- 3. Blood Inventory Table (Blood Details Form)
 CREATE TABLE IF NOT EXISTS blood_inventory (
     unit_id VARCHAR(50) PRIMARY KEY,
     bank_id INT NOT NULL,
@@ -35,7 +32,6 @@ CREATE TABLE IF NOT EXISTS blood_inventory (
     FOREIGN KEY (bank_id) REFERENCES blood_banks(id) ON DELETE CASCADE
 );
 
--- 4. User Blood Requests Table (Enter Details Form)
 CREATE TABLE IF NOT EXISTS blood_requests (
     request_id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL,
@@ -45,6 +41,9 @@ CREATE TABLE IF NOT EXISTS blood_requests (
     blood_group VARCHAR(10) NOT NULL,
     units_required INT NOT NULL,
     availability_status VARCHAR(30) NOT NULL,
+    bank_id INT NULL,
+    unit_id VARCHAR(50) NULL,
+    collection_status VARCHAR(30) DEFAULT 'Pending',
     request_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
