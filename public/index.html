@@ -17,7 +17,6 @@
 </nav>
 
 <main class="hero-wrapper">
-    <!-- Left Attractive Showcase Section -->
     <section class="hero-left">
         <div class="pill-tag">❤️ Fast • Verified • Life-Saving</div>
         <h1 class="hero-title">
@@ -37,8 +36,8 @@
                 <p>Only non-expired, lab-screened safe units are matched.</p>
             </div>
             <div class="feature-item">
-                <h4>🏥 Bank Management</h4>
-                <p>Blood banks can manage units, expiry dates & requests.</p>
+                <h4>🏥 Smart Stock Tracking</h4>
+                <p>Inventory automatically updates as units are collected.</p>
             </div>
             <div class="feature-item">
                 <h4>📍 City-First Search</h4>
@@ -48,18 +47,13 @@
 
         <div class="blood-groups-strip">
             <span style="font-size: 0.85rem; font-weight: 700; color: #475569; margin-right: 4px;">Supported Groups:</span>
-            <span class="bg-chip">A+</span>
-            <span class="bg-chip">A-</span>
-            <span class="bg-chip">B+</span>
-            <span class="bg-chip">B-</span>
-            <span class="bg-chip">O+</span>
-            <span class="bg-chip">O-</span>
-            <span class="bg-chip">AB+</span>
-            <span class="bg-chip">AB-</span>
+            <span class="bg-chip">A+</span><span class="bg-chip">A-</span>
+            <span class="bg-chip">B+</span><span class="bg-chip">B-</span>
+            <span class="bg-chip">O+</span><span class="bg-chip">O-</span>
+            <span class="bg-chip">AB+</span><span class="bg-chip">AB-</span>
         </div>
     </section>
 
-    <!-- Right Interactive Login / Registration Card -->
     <section class="auth-card">
         <div class="role-tabs">
             <button class="role-btn active" onclick="switchRole('user', this)">👤 User Portal</button>
@@ -73,7 +67,6 @@
                 <button class="tab-btn" onclick="switchUserMode('register', this)">New Login (Register)</button>
             </div>
 
-            <!-- User Existing Login -->
             <form id="user-login-form">
                 <h3>Welcome Back to BloodBridge</h3>
                 <div class="form-group">
@@ -86,14 +79,16 @@
                 </div>
                 <div class="form-group">
                     <label>Password</label>
-                    <input type="password" id="ul-password" placeholder="••••••••" required>
+                    <div class="password-wrapper">
+                        <input type="password" id="ul-password" placeholder="Enter password" required>
+                        <button type="button" class="toggle-pwd" onclick="togglePassword('ul-password', this)" title="Show/Hide Password"></button>
+                    </div>
                 </div>
                 <button type="submit" class="btn">Login to Request Blood</button>
                 <button type="button" class="link-btn" onclick="switchUserMode('forgot')">Forgot Password?</button>
                 <p id="ul-msg" class="msg"></p>
             </form>
 
-            <!-- User New Login (Registration) -->
             <form id="user-register-form" class="hidden">
                 <h3>Create BloodBridge Account</h3>
                 <div class="form-group">
@@ -106,13 +101,15 @@
                 </div>
                 <div class="form-group">
                     <label>Password</label>
-                    <input type="password" id="ur-password" placeholder="Create a strong password" required>
+                    <div class="password-wrapper">
+                        <input type="password" id="ur-password" placeholder="Create a strong password" required>
+                        <button type="button" class="toggle-pwd" onclick="togglePassword('ur-password', this)" title="Show/Hide Password"></button>
+                    </div>
                 </div>
                 <button type="submit" class="btn">Register Now</button>
                 <p id="ur-msg" class="msg"></p>
             </form>
 
-            <!-- User Forgot Password -->
             <form id="user-forgot-form" class="hidden">
                 <h3>Reset Password</h3>
                 <div class="form-group">
@@ -125,7 +122,10 @@
                 </div>
                 <div class="form-group">
                     <label>New Password</label>
-                    <input type="password" id="uf-password" placeholder="Enter new password" required>
+                    <div class="password-wrapper">
+                        <input type="password" id="uf-password" placeholder="Enter new password" required>
+                        <button type="button" class="toggle-pwd" onclick="togglePassword('uf-password', this)" title="Show/Hide Password"></button>
+                    </div>
                 </div>
                 <button type="submit" class="btn">Update Password</button>
                 <button type="button" class="link-btn" onclick="switchUserMode('login')">← Back to Login</button>
@@ -140,7 +140,6 @@
                 <button class="tab-btn" onclick="switchAdminMode('register', this)">New Blood Bank Reg.</button>
             </div>
 
-            <!-- Admin Existing Login -->
             <form id="admin-login-form">
                 <h3>Blood Bank Admin Login</h3>
                 <div class="form-group">
@@ -149,13 +148,15 @@
                 </div>
                 <div class="form-group">
                     <label>Password</label>
-                    <input type="password" id="al-password" placeholder="••••••••" required>
+                    <div class="password-wrapper">
+                        <input type="password" id="al-password" placeholder="Enter password" required>
+                        <button type="button" class="toggle-pwd" onclick="togglePassword('al-password', this)" title="Show/Hide Password"></button>
+                    </div>
                 </div>
                 <button type="submit" class="btn">Login to Bank Dashboard</button>
                 <p id="al-msg" class="msg"></p>
             </form>
 
-            <!-- Admin New Login (Blood Bank Registration) -->
             <form id="admin-register-form" class="hidden">
                 <h3>Register Your Blood Bank</h3>
                 <div class="grid-2">
@@ -185,7 +186,10 @@
                     </div>
                     <div class="form-group">
                         <label>Password</label>
-                        <input type="password" id="ar-password" placeholder="••••••••" required>
+                        <div class="password-wrapper">
+                            <input type="password" id="ar-password" placeholder="Create password" required>
+                            <button type="button" class="toggle-pwd" onclick="togglePassword('ar-password', this)" title="Show/Hide Password"></button>
+                        </div>
                     </div>
                 </div>
                 <button type="submit" class="btn">Register Blood Bank</button>
@@ -196,6 +200,23 @@
 </main>
 
 <script>
+    const eyeOpenSVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
+    const eyeOffSVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`;
+
+    // Initialize eye icons on all password toggles
+    document.querySelectorAll('.toggle-pwd').forEach(btn => btn.innerHTML = eyeOpenSVG);
+
+    function togglePassword(inputId, btn) {
+        const input = document.getElementById(inputId);
+        if (input.type === 'password') {
+            input.type = 'text';
+            btn.innerHTML = eyeOffSVG;
+        } else {
+            input.type = 'password';
+            btn.innerHTML = eyeOpenSVG;
+        }
+    }
+
     function switchRole(role, btn) {
         document.querySelectorAll('.role-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
@@ -220,7 +241,6 @@
         document.getElementById('admin-register-form').classList.toggle('hidden', mode !== 'register');
     }
 
-    // User Login
     document.getElementById('user-login-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         const res = await fetch('/api/user/login', {
@@ -242,7 +262,6 @@
         }
     });
 
-    // User Register
     document.getElementById('user-register-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         const res = await fetch('/api/user/register', {
@@ -261,7 +280,6 @@
         if (res.ok) e.target.reset();
     });
 
-    // User Forgot Password
     document.getElementById('user-forgot-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         const res = await fetch('/api/user/forgot-password', {
@@ -279,7 +297,6 @@
         msgEl.innerText = data.message;
     });
 
-    // Admin Login
     document.getElementById('admin-login-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         const res = await fetch('/api/admin/login', {
@@ -300,7 +317,6 @@
         }
     });
 
-    // Admin Register
     document.getElementById('admin-register-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         const res = await fetch('/api/admin/register', {
