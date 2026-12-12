@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BloodBridge | Admin Blood Bank Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+    <h1>🏥 BloodBridge Admin — <span id="bank-title"></span></h1>
+    <button class="logout-btn" onclick="logout()">Logout</button>
+</header>
+
+<div class="container">
+    <!-- Present Blood Bank Details -->
+    <div class="card" id="bank-info-card"></div>
+
+    <!-- Enter Blood Details Form -->
+    <div class="card">
+        <h2>Enter Blood Details</h2>
+        <form id="blood-details-form">
+            <div class="grid-2">
+                <div class="form-group">
+                    <label>Blood Unit ID</label>
+                    <input type="text" id="bd-unit-id" placeholder="e.g., BU-101" required>
+                </div>
+                <div class="form-group">
+                    <label>Blood Group</label>
+                    <select id="bd-group" required>
+                        <option value="A+">A+</option><option value="A-">A-</option>
+                        <option value="B+">B+</option><option value="B-">B-</option>
+                        <option value="O+">O+</option><option value="O-">O-</option>
+                        <option value="AB+">AB+</option><option value="AB-">AB-</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Available Quantity (Units)</label>
+                    <input type="number" id="bd-qty" min="1" required>
+                </div>
+                <div class="form-group">
+                    <label>Collection Date</label>
+                    <input type="date" id="bd-collection" required>
+                </div>
+                <div class="form-group">
+                    <label>Expiry Date</label>
+                    <input type="date" id="bd-expiry" required>
+                </div>
+                <div class="form-group">
+                    <label>Screening Status</label>
+                    <select id="bd-screening" required>
+                        <option value="Safe">Safe (Tested Negative)</option>
+                        <option value="Pending">Pending</option>
+                        <option value="Unsafe">Unsafe</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Available Status</label>
+                    <select id="bd-available" required>
+                        <option value="Available">Available</option>
+                        <option value="Not Available">Not Available</option>
+                    </select>
+                </div>
+            </div>
+            <button type="submit" class="btn">Submit Blood Details</button>
+            <p id="bd-msg" class="msg"></p>
+        </form>
+    </div>
+
+    <!-- Show Present Inventory Details -->
+    <div class="card">
+        <h2>Show Present Details (Blood Inventory)</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Blood Unit ID</th>
+                    <th>Blood Group</th>
+                    <th>Available Qty</th>
+                    <th>Collection Date</th>
+                    <th>Expiry Date</th>
+                    <th>Screening Status</th>
+                    <th>Available Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody id="inventory-body"></tbody>
+        </table>
+    </div>
+
+    <!-- Incoming User Requests -->
+    <div class="card">
+        <h3>User Blood Requests</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Patient Name</th>
+                    <th>City</th>
+                    <th>Contact</th>
+                    <th>Blood Group</th>
+                    <th>Units Required</th>
+                    <th>Status Shown</th>
+                </tr>
+            </thead>
+            <tbody id="requests-body"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    const admin = JSON.parse(localStorage.getItem('admin'));
+    if (!admin) window.location.href = 'index.html';
+    document.getElementById('bank-title').innerText = admin.bankName;
+
+    function logout() {
+        localStorage.removeItem('admin');
+        window.location.href = 'index.html';
+    }
+
+    async function loadDashboard() {
+        const res = await fetch(`/api/admin/dashboard/${admin.bankId}`);
+        const data = await res.json();
+
+        const b = data.bankDetails;
+        document.getElementById('bank-info-card').innerHTML = `
+            <h3>Present Blood Bank Details</h3>
+            <p><b>Name:</b> ${b.bank_name} &nbsp;|&nbsp; <b>City:</b> ${b.city} &nbsp;|&nbsp; <b>Contact:</b> ${b.contact} &nbsp;|&nbsp; <b>Email:</b> ${b.email}</p>
+        `;
+
+        document.getElementById('inventory-body').innerHTML = data.inventory.map(item => `
+            <tr>
+                <td>${item.unit_id}</td>
+                <td><b>${item.blood_group}</b></td>
+                <td>${item.available_quantity}</td>
+                <td>${item.collection_date.split('T')[0]}</td>
+                <td>${item.expiry_date.split('T')[0]}</td>
+                <td>${item.screening_status}</td>
+                <td>${item.available_status}</td>
+                <td><button class="btn btn-small" onclick="deleteUnit('${item.unit_id}')">Delete</button></td>
+            </tr>
+        `).join('');
+
+        document.getElementById('requests-body').innerHTML = data.requests.map(r => `
+            <tr>
+                <td>${r.patient_name}</td>
+                <td>${r.city}</td>
+                <td>${r.contact}</td>
+                <td><b>${r.blood_group}</b></td>
+                <td>${r.units_required}</td>
+                <td>${r.availability_status}</td>
+            </tr>
+        `).join('');
+    }
+
+    async function deleteUnit(unitId) {
+        await fetch(`/api/admin/blood-details/${unitId}`, { method: 'DELETE' });
+        loadDashboard();
+    }
+
+    document.getElementById('blood-details-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const res = await fetch('/api/admin/blood-details', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                unitId: document.getElementById('bd-unit-id').value,
+                bankId: admin.bankId,
+                bloodGroup: document.getElementById('bd-group').value,
+                availableQuantity: document.getElementById('bd-qty').value,
+                collectionDate: document.getElementById('bd-collection').value,
+                expiryDate: document.getElementById('bd-expiry').value,
+                screeningStatus: document.getElementById('bd-screening').value,
+                availableStatus: document.getElementById('bd-available').value
+            })
+        });
+        const data = await res.json();
+        const msgEl = document.getElementById('bd-msg');
+        msgEl.style.color = res.ok ? 'green' : 'red';
+        msgEl.innerText = data.message;
+        if (res.ok) {
+            e.target.reset();
+            loadDashboard();
+        }
+    });
+
+    loadDashboard();
+</script>
+</body>
+</html>

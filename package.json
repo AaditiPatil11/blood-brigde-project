@@ -1,0 +1,15 @@
+{
+  "name": "BloodBridge",
+  "version": "1.0.0",
+  "description": "3rd Sem Engineering Blood Bank Project with MySQL",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "dotenv": "^18.0.10",
+    "express": "^4.18.2",
+    "mysql2": "^3.9.0"
+  }
+}

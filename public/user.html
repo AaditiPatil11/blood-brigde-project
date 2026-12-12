@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BloodBridge | User Blood Request Portal</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+    <h1>🩸 BloodBridge — User Portal (<span id="welcome-user"></span>)</h1>
+    <button class="logout-btn" onclick="logout()">Logout</button>
+</header>
+
+<div class="container">
+    <!-- Enter Details Form -->
+    <div class="card">
+        <h2>Enter Details (Request Blood)</h2>
+        <form id="blood-request-form">
+            <div class="grid-2">
+                <div class="form-group">
+                    <label>Name</label>
+                    <input type="text" id="req-name" required>
+                </div>
+                <div class="form-group">
+                    <label>City (Address)</label>
+                    <input type="text" id="req-city" required>
+                </div>
+                <div class="form-group">
+                    <label>Contact</label>
+                    <input type="text" id="req-contact" required>
+                </div>
+                <div class="form-group">
+                    <label>Blood Group</label>
+                    <select id="req-group" required>
+                        <option value="">Select Blood Group</option>
+                        <option value="A+">A+</option><option value="A-">A-</option>
+                        <option value="B+">B+</option><option value="B-">B-</option>
+                        <option value="O+">O+</option><option value="O-">O-</option>
+                        <option value="AB+">AB+</option><option value="AB-">AB-</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>No. of Units Required</label>
+                    <input type="number" id="req-units" min="1" required>
+                </div>
+            </div>
+            <button type="submit" class="btn">Submit & Check Availability</button>
+        </form>
+
+        <!-- Available or Not Available Result -->
+        <div id="result-area" class="hidden"></div>
+    </div>
+
+    <!-- User Request History -->
+    <div class="card">
+        <h3>My Past Requests</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>City</th>
+                    <th>Contact</th>
+                    <th>Blood Group</th>
+                    <th>Units Required</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody id="history-body"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    const user = JSON.parse(localStorage.getItem('user'));
+    if (!user) window.location.href = 'index.html';
+    document.getElementById('welcome-user').innerText = user.username;
+
+    function logout() {
+        localStorage.removeItem('user');
+        window.location.href = 'index.html';
+    }
+
+    async function loadHistory() {
+        const res = await fetch(`/api/user/requests/${user.userId}`);
+        const rows = await res.json();
+        const tbody = document.getElementById('history-body');
+        tbody.innerHTML = rows.map(r => `
+            <tr>
+                <td>${r.patient_name}</td>
+                <td>${r.city}</td>
+                <td>${r.contact}</td>
+                <td><b>${r.blood_group}</b></td>
+                <td>${r.units_required}</td>
+                <td style="color:${r.availability_status === 'Available' ? 'green' : 'red'}; font-weight:bold;">
+                    ${r.availability_status}
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    document.getElementById('blood-request-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const res = await fetch('/api/user/request-blood', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                userId: user.userId,
+                patientName: document.getElementById('req-name').value,
+                city: document.getElementById('req-city').value,
+                contact: document.getElementById('req-contact').value,
+                bloodGroup: document.getElementById('req-group').value,
+                unitsRequired: document.getElementById('req-units').value
+            })
+        });
+        const data = await res.json();
+        const resultArea = document.getElementById('result-area');
+        resultArea.classList.remove('hidden');
+
+        if (data.availabilityStatus === 'Available') {
+            let bankList = data.matchingBanks.map(b =>
+                `<li><b>${b.bank_name}</b> (${b.bank_city}) - Contact: ${b.bank_contact} | Units: ${b.available_quantity} (Unit ID: ${b.unit_id})</li>`
+            ).join('');
+            resultArea.innerHTML = `
+                <div class="status-box available">
+                    Status: AVAILABLE (Total matching units found: ${data.totalAvailableUnits})
+                    <ul style="margin-top:10px; margin-left:20px; font-weight:normal;">${bankList}</ul>
+                </div>
+            `;
+        } else {
+            resultArea.innerHTML = `
+                <div class="status-box not-available">
+                    Status: NOT AVAILABLE (Found ${data.totalAvailableUnits} safe units, which is less than required).
+                </div>
+            `;
+        }
+        loadHistory();
+    });
+
+    loadHistory();
+</script>
+</body>
+</html>

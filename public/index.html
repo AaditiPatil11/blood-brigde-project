@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BloodBridge | Connecting Lives, Bridging Hope</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<nav class="navbar">
+    <a href="index.html" class="brand">
+        <span>🩸 BloodBridge</span>
+        <span class="brand-badge">LIVE NETWORK</span>
+    </a>
+    <span style="font-size: 0.9rem; opacity: 0.9;">24/7 Real-Time Blood Availability</span>
+</nav>
+
+<main class="hero-wrapper">
+    <!-- Left Attractive Showcase Section -->
+    <section class="hero-left">
+        <div class="pill-tag">❤️ Fast • Verified • Life-Saving</div>
+        <h1 class="hero-title">
+            Connecting Lives,<br><span>Bridging Hope.</span>
+        </h1>
+        <p class="hero-subtitle">
+            <b>BloodBridge</b> connects patients and hospitals with verified blood banks in real time. Check safe blood availability across cities in seconds.
+        </p>
+
+        <div class="feature-grid">
+            <div class="feature-item">
+                <h4>⚡ Instant Availability</h4>
+                <p>Check live unit counts & nearby blood banks immediately.</p>
+            </div>
+            <div class="feature-item">
+                <h4>🛡️ Screened & Safe</h4>
+                <p>Only non-expired, lab-screened safe units are matched.</p>
+            </div>
+            <div class="feature-item">
+                <h4>🏥 Bank Management</h4>
+                <p>Blood banks can manage units, expiry dates & requests.</p>
+            </div>
+            <div class="feature-item">
+                <h4>📍 City-First Search</h4>
+                <p>Automatically prioritizes matching blood banks in your city.</p>
+            </div>
+        </div>
+
+        <div class="blood-groups-strip">
+            <span style="font-size: 0.85rem; font-weight: 700; color: #475569; margin-right: 4px;">Supported Groups:</span>
+            <span class="bg-chip">A+</span>
+            <span class="bg-chip">A-</span>
+            <span class="bg-chip">B+</span>
+            <span class="bg-chip">B-</span>
+            <span class="bg-chip">O+</span>
+            <span class="bg-chip">O-</span>
+            <span class="bg-chip">AB+</span>
+            <span class="bg-chip">AB-</span>
+        </div>
+    </section>
+
+    <!-- Right Interactive Login / Registration Card -->
+    <section class="auth-card">
+        <div class="role-tabs">
+            <button class="role-btn active" onclick="switchRole('user', this)">👤 User Portal</button>
+            <button class="role-btn" onclick="switchRole('admin', this)">🏥 Blood Bank Admin</button>
+        </div>
+
+        <!-- ================= USER SECTION ================= -->
+        <div id="user-section">
+            <div class="sub-tabs">
+                <button class="tab-btn active" onclick="switchUserMode('login', this)">Existing Login</button>
+                <button class="tab-btn" onclick="switchUserMode('register', this)">New Login (Register)</button>
+            </div>
+
+            <!-- User Existing Login -->
+            <form id="user-login-form">
+                <h3>Welcome Back to BloodBridge</h3>
+                <div class="form-group">
+                    <label>Email ID</label>
+                    <input type="email" id="ul-email" placeholder="you@example.com" required>
+                </div>
+                <div class="form-group">
+                    <label>Username</label>
+                    <input type="text" id="ul-username" placeholder="Enter your username" required>
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" id="ul-password" placeholder="••••••••" required>
+                </div>
+                <button type="submit" class="btn">Login to Request Blood</button>
+                <button type="button" class="link-btn" onclick="switchUserMode('forgot')">Forgot Password?</button>
+                <p id="ul-msg" class="msg"></p>
+            </form>
+
+            <!-- User New Login (Registration) -->
+            <form id="user-register-form" class="hidden">
+                <h3>Create BloodBridge Account</h3>
+                <div class="form-group">
+                    <label>Email ID</label>
+                    <input type="email" id="ur-email" placeholder="you@example.com" required>
+                </div>
+                <div class="form-group">
+                    <label>Username</label>
+                    <input type="text" id="ur-username" placeholder="Choose a username" required>
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" id="ur-password" placeholder="Create a strong password" required>
+                </div>
+                <button type="submit" class="btn">Register Now</button>
+                <p id="ur-msg" class="msg"></p>
+            </form>
+
+            <!-- User Forgot Password -->
+            <form id="user-forgot-form" class="hidden">
+                <h3>Reset Password</h3>
+                <div class="form-group">
+                    <label>Registered Email ID</label>
+                    <input type="email" id="uf-email" placeholder="you@example.com" required>
+                </div>
+                <div class="form-group">
+                    <label>Registered Username</label>
+                    <input type="text" id="uf-username" placeholder="Your username" required>
+                </div>
+                <div class="form-group">
+                    <label>New Password</label>
+                    <input type="password" id="uf-password" placeholder="Enter new password" required>
+                </div>
+                <button type="submit" class="btn">Update Password</button>
+                <button type="button" class="link-btn" onclick="switchUserMode('login')">← Back to Login</button>
+                <p id="uf-msg" class="msg"></p>
+            </form>
+        </div>
+
+        <!-- ================= ADMIN SECTION ================= -->
+        <div id="admin-section" class="hidden">
+            <div class="sub-tabs">
+                <button class="tab-btn active" onclick="switchAdminMode('login', this)">Existing Login</button>
+                <button class="tab-btn" onclick="switchAdminMode('register', this)">New Blood Bank Reg.</button>
+            </div>
+
+            <!-- Admin Existing Login -->
+            <form id="admin-login-form">
+                <h3>Blood Bank Admin Login</h3>
+                <div class="form-group">
+                    <label>Username or Email</label>
+                    <input type="text" id="al-username" placeholder="Bank username or email" required>
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" id="al-password" placeholder="••••••••" required>
+                </div>
+                <button type="submit" class="btn">Login to Bank Dashboard</button>
+                <p id="al-msg" class="msg"></p>
+            </form>
+
+            <!-- Admin New Login (Blood Bank Registration) -->
+            <form id="admin-register-form" class="hidden">
+                <h3>Register Your Blood Bank</h3>
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label>Blood Bank Name</label>
+                        <input type="text" id="ar-name" placeholder="City Life Bank" required>
+                    </div>
+                    <div class="form-group">
+                        <label>City</label>
+                        <input type="text" id="ar-city" placeholder="e.g., Pune" required>
+                    </div>
+                </div>
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label>Contact Number</label>
+                        <input type="text" id="ar-contact" placeholder="9876543210" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Email ID</label>
+                        <input type="email" id="ar-email" placeholder="bank@example.com" required>
+                    </div>
+                </div>
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label>Username</label>
+                        <input type="text" id="ar-username" placeholder="Admin username" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Password</label>
+                        <input type="password" id="ar-password" placeholder="••••••••" required>
+                    </div>
+                </div>
+                <button type="submit" class="btn">Register Blood Bank</button>
+                <p id="ar-msg" class="msg"></p>
+            </form>
+        </div>
+    </section>
+</main>
+
+<script>
+    function switchRole(role, btn) {
+        document.querySelectorAll('.role-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('user-section').classList.toggle('hidden', role !== 'user');
+        document.getElementById('admin-section').classList.toggle('hidden', role !== 'admin');
+    }
+
+    function switchUserMode(mode, btn) {
+        if (btn) {
+            document.querySelectorAll('#user-section .tab-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+        }
+        document.getElementById('user-login-form').classList.toggle('hidden', mode !== 'login');
+        document.getElementById('user-register-form').classList.toggle('hidden', mode !== 'register');
+        document.getElementById('user-forgot-form').classList.toggle('hidden', mode !== 'forgot');
+    }
+
+    function switchAdminMode(mode, btn) {
+        document.querySelectorAll('#admin-section .tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('admin-login-form').classList.toggle('hidden', mode !== 'login');
+        document.getElementById('admin-register-form').classList.toggle('hidden', mode !== 'register');
+    }
+
+    // User Login
+    document.getElementById('user-login-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const res = await fetch('/api/user/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                email: document.getElementById('ul-email').value,
+                username: document.getElementById('ul-username').value,
+                password: document.getElementById('ul-password').value
+            })
+        });
+        const data = await res.json();
+        if (res.ok) {
+            localStorage.setItem('user', JSON.stringify(data));
+            window.location.href = 'user.html';
+        } else {
+            document.getElementById('ul-msg').style.color = '#dc2626';
+            document.getElementById('ul-msg').innerText = data.message;
+        }
+    });
+
+    // User Register
+    document.getElementById('user-register-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const res = await fetch('/api/user/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                email: document.getElementById('ur-email').value,
+                username: document.getElementById('ur-username').value,
+                password: document.getElementById('ur-password').value
+            })
+        });
+        const data = await res.json();
+        const msgEl = document.getElementById('ur-msg');
+        msgEl.style.color = res.ok ? '#059669' : '#dc2626';
+        msgEl.innerText = data.message;
+        if (res.ok) e.target.reset();
+    });
+
+    // User Forgot Password
+    document.getElementById('user-forgot-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const res = await fetch('/api/user/forgot-password', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                email: document.getElementById('uf-email').value,
+                username: document.getElementById('uf-username').value,
+                newPassword: document.getElementById('uf-password').value
+            })
+        });
+        const data = await res.json();
+        const msgEl = document.getElementById('uf-msg');
+        msgEl.style.color = res.ok ? '#059669' : '#dc2626';
+        msgEl.innerText = data.message;
+    });
+
+    // Admin Login
+    document.getElementById('admin-login-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const res = await fetch('/api/admin/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                username: document.getElementById('al-username').value,
+                password: document.getElementById('al-password').value
+            })
+        });
+        const data = await res.json();
+        if (res.ok) {
+            localStorage.setItem('admin', JSON.stringify(data));
+            window.location.href = 'admin.html';
+        } else {
+            document.getElementById('al-msg').style.color = '#dc2626';
+            document.getElementById('al-msg').innerText = data.message;
+        }
+    });
+
+    // Admin Register
+    document.getElementById('admin-register-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const res = await fetch('/api/admin/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                bankName: document.getElementById('ar-name').value,
+                city: document.getElementById('ar-city').value,
+                contact: document.getElementById('ar-contact').value,
+                email: document.getElementById('ar-email').value,
+                username: document.getElementById('ar-username').value,
+                password: document.getElementById('ar-password').value
+            })
+        });
+        const data = await res.json();
+        const msgEl = document.getElementById('ar-msg');
+        msgEl.style.color = res.ok ? '#059669' : '#dc2626';
+        msgEl.innerText = data.message;
+        if (res.ok) e.target.reset();
+    });
+</script>
+</body>
+</html>
