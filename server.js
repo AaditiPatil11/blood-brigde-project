@@ -8,7 +8,6 @@ const app = express();
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Database Connection Pool (Works locally with .env AND online with Render/TiDB)
 const db = mysql.createPool({
     host: process.env.DB_HOST || '127.0.0.1',
     port: process.env.DB_PORT || 3306,
@@ -20,7 +19,6 @@ const db = mysql.createPool({
 
 // ================= USER AUTHENTICATION =================
 
-// 1. User New Login (Registration)
 app.post('/api/user/register', async (req, res) => {
     const { email, username, password } = req.body;
     if (!email || !username || !password) {
@@ -41,7 +39,6 @@ app.post('/api/user/register', async (req, res) => {
     }
 });
 
-// 2. User Existing Login (Matches Email + Username + Password)
 app.post('/api/user/login', async (req, res) => {
     const { email, username, password } = req.body;
     try {
@@ -63,7 +60,6 @@ app.post('/api/user/login', async (req, res) => {
     }
 });
 
-// 3. User Forgot Password
 app.post('/api/user/forgot-password', async (req, res) => {
     const { email, username, newPassword } = req.body;
     try {
@@ -82,9 +78,8 @@ app.post('/api/user/forgot-password', async (req, res) => {
     }
 });
 
-// ================= USER BLOOD REQUESTS =================
+// ================= USER BLOOD REQUESTS & COLLECTION =================
 
-// 4. Submit Blood Request & Check Availability
 app.post('/api/user/request-blood', async (req, res) => {
     const { userId, patientName, city, contact, bloodGroup, unitsRequired } = req.body;
     const units = parseInt(unitsRequired, 10);
@@ -105,14 +100,17 @@ app.post('/api/user/request-blood', async (req, res) => {
 
         const totalAvailableUnits = matchingUnits.reduce((sum, item) => sum + item.available_quantity, 0);
         const status = totalAvailableUnits >= units ? 'Available' : 'Not Available';
+        const collectionStatus = status === 'Available' ? 'Pending' : 'Unavailable';
 
-        await db.query(
-            `INSERT INTO blood_requests (user_id, patient_name, city, contact, blood_group, units_required, availability_status)
-             VALUES (?, ?, ?, ?, ?, ?, ?)`,
-            [userId, patientName, city, contact, bloodGroup, units, status]
+        const [insertResult] = await db.query(
+            `INSERT INTO blood_requests (user_id, patient_name, city, contact, blood_group, units_required, availability_status, collection_status)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            [userId, patientName, city, contact, bloodGroup, units, status, collectionStatus]
         );
 
         res.json({
+            requestId: insertResult.insertId,
+            unitsRequired: units,
             availabilityStatus: status,
             totalAvailableUnits,
             matchingBanks: matchingUnits
@@ -122,11 +120,65 @@ app.post('/api/user/request-blood', async (req, res) => {
     }
 });
 
-// 5. Get User's Past Requests
+// User directly collects blood from a specific blood bank unit
+app.post('/api/user/collect-blood', async (req, res) => {
+    const { requestId, unitId, bankId, unitsToCollect } = req.body;
+    const units = parseInt(unitsToCollect, 10);
+    if (!units || units <= 0) {
+        return res.status(400).json({ message: 'Invalid units quantity' });
+    }
+
+    const conn = await db.getConnection();
+    try {
+        await conn.beginTransaction();
+
+        const [reqRows] = await conn.query(
+            'SELECT * FROM blood_requests WHERE request_id = ? AND collection_status = "Pending"',
+            [requestId]
+        );
+        if (reqRows.length === 0) {
+            await conn.rollback();
+            return res.status(400).json({ message: 'This request is already collected or invalid.' });
+        }
+
+        const [upd] = await conn.query(
+            `UPDATE blood_inventory
+             SET available_quantity = available_quantity - ?,
+                 available_status = CASE WHEN (available_quantity - ?) <= 0 THEN 'Not Available' ELSE available_status END
+             WHERE unit_id = ? AND bank_id = ? AND available_quantity >= ? AND available_status = 'Available'`,
+            [units, units, unitId, bankId, units]
+        );
+
+        if (upd.affectedRows === 0) {
+            await conn.rollback();
+            return res.status(400).json({ message: 'This blood unit does not have enough available quantity.' });
+        }
+
+        await conn.query(
+            `UPDATE blood_requests
+             SET bank_id = ?, unit_id = ?, collection_status = 'Collected'
+             WHERE request_id = ?`,
+            [bankId, unitId, requestId]
+        );
+
+        await conn.commit();
+        res.json({ message: `Successfully collected ${units} unit(s) from ${unitId}! Stock has been reduced.` });
+    } catch (err) {
+        await conn.rollback();
+        res.status(500).json({ message: 'Database error', error: err.message });
+    } finally {
+        conn.release();
+    }
+});
+
 app.get('/api/user/requests/:userId', async (req, res) => {
     try {
         const [rows] = await db.query(
-            'SELECT * FROM blood_requests WHERE user_id = ? ORDER BY request_date DESC',
+            `SELECT br.*, bb.bank_name
+             FROM blood_requests br
+             LEFT JOIN blood_banks bb ON br.bank_id = bb.id
+             WHERE br.user_id = ?
+             ORDER BY br.request_date DESC`,
             [req.params.userId]
         );
         res.json(rows);
@@ -137,7 +189,6 @@ app.get('/api/user/requests/:userId', async (req, res) => {
 
 // ================= ADMIN (BLOOD BANK) AUTHENTICATION =================
 
-// 6. Admin New Login (Blood Bank Registration)
 app.post('/api/admin/register', async (req, res) => {
     const { bankName, city, contact, email, username, password } = req.body;
     try {
@@ -156,7 +207,6 @@ app.post('/api/admin/register', async (req, res) => {
     }
 });
 
-// 7. Admin Existing Login
 app.post('/api/admin/login', async (req, res) => {
     const { username, password } = req.body;
     try {
@@ -185,9 +235,8 @@ app.post('/api/admin/login', async (req, res) => {
     }
 });
 
-// ================= ADMIN BLOOD INVENTORY & PRESENT DETAILS =================
+// ================= ADMIN BLOOD INVENTORY & REQUEST MANAGEMENT =================
 
-// 8. Show Present Details (Bank Info + Inventory + Incoming User Requests)
 app.get('/api/admin/dashboard/:bankId', async (req, res) => {
     const bankId = req.params.bankId;
     try {
@@ -200,7 +249,10 @@ app.get('/api/admin/dashboard/:bankId', async (req, res) => {
             [bankId]
         );
         const [requests] = await db.query(
-            'SELECT * FROM blood_requests ORDER BY request_date DESC'
+            `SELECT br.*, bb.bank_name
+             FROM blood_requests br
+             LEFT JOIN blood_banks bb ON br.bank_id = bb.id
+             ORDER BY br.request_date DESC`
         );
         res.json({
             bankDetails: bankDetails[0],
@@ -212,7 +264,6 @@ app.get('/api/admin/dashboard/:bankId', async (req, res) => {
     }
 });
 
-// 9. Enter Blood Details Form
 app.post('/api/admin/blood-details', async (req, res) => {
     const {
         unitId, bankId, bloodGroup, availableQuantity,
@@ -235,7 +286,102 @@ app.post('/api/admin/blood-details', async (req, res) => {
     }
 });
 
-// 10. Delete a Blood Unit
+// Admin manually reduces quantity when blood is collected/issued
+app.patch('/api/admin/blood-details/:unitId/reduce', async (req, res) => {
+    const amount = parseInt(req.body.amount, 10);
+    if (!amount || amount <= 0) {
+        return res.status(400).json({ message: 'Enter a valid quantity to reduce (at least 1).' });
+    }
+    try {
+        const [upd] = await db.query(
+            `UPDATE blood_inventory
+             SET available_quantity = available_quantity - ?,
+                 available_status = CASE WHEN (available_quantity - ?) <= 0 THEN 'Not Available' ELSE available_status END
+             WHERE unit_id = ? AND available_quantity >= ?`,
+            [amount, amount, req.params.unitId, amount]
+        );
+        if (upd.affectedRows === 0) {
+            return res.status(400).json({ message: 'Cannot reduce more than available quantity!' });
+        }
+        res.json({ message: `Reduced ${amount} unit(s) successfully!` });
+    } catch (err) {
+        res.status(500).json({ message: 'Database error', error: err.message });
+    }
+});
+
+// Admin marks a pending User Request as Collected & auto-deducts from this bank's matching units (FEFO)
+app.post('/api/admin/collect-request/:requestId', async (req, res) => {
+    const { bankId } = req.body;
+    const requestId = req.params.requestId;
+
+    const conn = await db.getConnection();
+    try {
+        await conn.beginTransaction();
+
+        const [reqRows] = await conn.query(
+            'SELECT * FROM blood_requests WHERE request_id = ? AND collection_status = "Pending"',
+            [requestId]
+        );
+        if (reqRows.length === 0) {
+            await conn.rollback();
+            return res.status(400).json({ message: 'Request not found or already collected.' });
+        }
+
+        const bloodReq = reqRows[0];
+        let remaining = bloodReq.units_required;
+
+        const [units] = await conn.query(
+            `SELECT * FROM blood_inventory
+             WHERE bank_id = ?
+               AND blood_group = ?
+               AND available_status = 'Available'
+               AND screening_status = 'Safe'
+               AND expiry_date >= CURDATE()
+               AND available_quantity > 0
+             ORDER BY expiry_date ASC`,
+            [bankId, bloodReq.blood_group]
+        );
+
+        const totalBankUnits = units.reduce((sum, u) => sum + u.available_quantity, 0);
+        if (totalBankUnits < remaining) {
+            await conn.rollback();
+            return res.status(400).json({
+                message: `Your blood bank only has ${totalBankUnits} safe ${bloodReq.blood_group} unit(s), but ${remaining} required.`
+            });
+        }
+
+        const usedUnitIds = [];
+        for (const u of units) {
+            if (remaining <= 0) break;
+            const deduct = Math.min(remaining, u.available_quantity);
+            await conn.query(
+                `UPDATE blood_inventory
+                 SET available_quantity = available_quantity - ?,
+                     available_status = CASE WHEN (available_quantity - ?) <= 0 THEN 'Not Available' ELSE available_status END
+                 WHERE unit_id = ?`,
+                [deduct, deduct, u.unit_id]
+            );
+            usedUnitIds.push(u.unit_id);
+            remaining -= deduct;
+        }
+
+        await conn.query(
+            `UPDATE blood_requests
+             SET bank_id = ?, unit_id = ?, collection_status = 'Collected'
+             WHERE request_id = ?`,
+            [bankId, usedUnitIds.join(', '), requestId]
+        );
+
+        await conn.commit();
+        res.json({ message: `Marked as Collected! Deducted ${bloodReq.units_required} unit(s) from ${usedUnitIds.join(', ')}.` });
+    } catch (err) {
+        await conn.rollback();
+        res.status(500).json({ message: 'Database error', error: err.message });
+    } finally {
+        conn.release();
+    }
+});
+
 app.delete('/api/admin/blood-details/:unitId', async (req, res) => {
     try {
         await db.query('DELETE FROM blood_inventory WHERE unit_id = ?', [req.params.unitId]);
