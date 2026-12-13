@@ -498,3 +498,93 @@ tr:hover td {
     background: #fef2f2;
     box-shadow: none;
 }
+/* Google Sign-In Divider & Containers */
+.divider {
+    display: flex;
+    align-items: center;
+    text-align: center;
+    margin: 16px 0;
+    color: var(--muted);
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.divider::before, .divider::after {
+    content: '';
+    flex: 1;
+    border-bottom: 1px solid var(--border);
+}
+
+.divider:not(:empty)::before { margin-right: 10px; }
+.divider:not(:empty)::after { margin-left: 10px; }
+
+.google-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-bottom: 6px;
+}
+
+.google-note {
+    font-size: 0.8rem;
+    color: var(--muted);
+    background: #f8fafc;
+    border: 1px dashed #cbd5e1;
+    border-radius: 8px;
+    padding: 8px 12px;
+    text-align: center;
+    width: 100%;
+}
+
+/* Live Blood Stock Strip (User Dashboard) */
+.stock-board {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.stock-tile {
+    padding: 12px 10px;
+    border-radius: 12px;
+    text-align: center;
+    border: 1px solid var(--border);
+    background: #fff;
+}
+
+.stock-tile.has-stock {
+    background: #ecfdf5;
+    border-color: #a7f3d0;
+}
+
+.stock-tile.no-stock {
+    background: #fef2f2;
+    border-color: #fecaca;
+}
+
+.stock-bg {
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: #0f172a;
+}
+
+.stock-units {
+    font-size: 0.82rem;
+    font-weight: 700;
+    margin-top: 2px;
+}
+
+/* Danger Zone (Delete Account) */
+.danger-zone {
+    border: 1.5px solid #fecaca;
+    background: #fff5f5;
+}
+
+.btn-danger-solid {
+    background: linear-gradient(135deg, #dc2626, #991b1b);
+    color: white;
+}
+
+.btn-blue {
+    background: linear-gradient(135deg, #2563eb, #1d4ed8);
+}
