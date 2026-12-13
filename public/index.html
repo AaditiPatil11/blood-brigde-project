@@ -63,8 +63,8 @@
         <!-- ================= USER SECTION ================= -->
         <div id="user-section">
             <div class="sub-tabs">
-                <button class="tab-btn active" onclick="switchUserMode('login', this)">Existing Login</button>
-                <button class="tab-btn" onclick="switchUserMode('register', this)">New Login (Register)</button>
+                <button class="tab-btn active" id="user-tab-login" onclick="switchUserMode('login', this)">Existing Login</button>
+                <button class="tab-btn" id="user-tab-reg" onclick="switchUserMode('register', this)">New Login (Register)</button>
             </div>
 
             <form id="user-login-form">
@@ -100,9 +100,9 @@
                     <input type="text" id="ur-username" placeholder="Choose a username" required>
                 </div>
                 <div class="form-group">
-                    <label>Password</label>
+                    <label>Password (Minimum 8 characters/digits)</label>
                     <div class="password-wrapper">
-                        <input type="password" id="ur-password" placeholder="Create a strong password" required>
+                        <input type="password" id="ur-password" minlength="8" placeholder="At least 8 characters or digits" required>
                         <button type="button" class="toggle-pwd" onclick="togglePassword('ur-password', this)" title="Show/Hide Password"></button>
                     </div>
                 </div>
@@ -121,14 +121,14 @@
                     <input type="text" id="uf-username" placeholder="Your username" required>
                 </div>
                 <div class="form-group">
-                    <label>New Password</label>
+                    <label>New Password (Minimum 8 characters/digits)</label>
                     <div class="password-wrapper">
-                        <input type="password" id="uf-password" placeholder="Enter new password" required>
+                        <input type="password" id="uf-password" minlength="8" placeholder="At least 8 characters or digits" required>
                         <button type="button" class="toggle-pwd" onclick="togglePassword('uf-password', this)" title="Show/Hide Password"></button>
                     </div>
                 </div>
                 <button type="submit" class="btn">Update Password</button>
-                <button type="button" class="link-btn" onclick="switchUserMode('login')">← Back to Login</button>
+                <button type="button" class="link-btn" onclick="switchUserMode('login', document.getElementById('user-tab-login'))">← Back to Login</button>
                 <p id="uf-msg" class="msg"></p>
             </form>
         </div>
@@ -136,8 +136,8 @@
         <!-- ================= ADMIN SECTION ================= -->
         <div id="admin-section" class="hidden">
             <div class="sub-tabs">
-                <button class="tab-btn active" onclick="switchAdminMode('login', this)">Existing Login</button>
-                <button class="tab-btn" onclick="switchAdminMode('register', this)">New Blood Bank Reg.</button>
+                <button class="tab-btn active" id="admin-tab-login" onclick="switchAdminMode('login', this)">Existing Login</button>
+                <button class="tab-btn" id="admin-tab-reg" onclick="switchAdminMode('register', this)">New Blood Bank Reg.</button>
             </div>
 
             <form id="admin-login-form">
@@ -185,9 +185,9 @@
                         <input type="text" id="ar-username" placeholder="Admin username" required>
                     </div>
                     <div class="form-group">
-                        <label>Password</label>
+                        <label>Password (Min 8 chars)</label>
                         <div class="password-wrapper">
-                            <input type="password" id="ar-password" placeholder="Create password" required>
+                            <input type="password" id="ar-password" minlength="8" placeholder="At least 8 chars" required>
                             <button type="button" class="toggle-pwd" onclick="togglePassword('ar-password', this)" title="Show/Hide Password"></button>
                         </div>
                     </div>
@@ -203,7 +203,6 @@
     const eyeOpenSVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
     const eyeOffSVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`;
 
-    // Initialize eye icons on all password toggles
     document.querySelectorAll('.toggle-pwd').forEach(btn => btn.innerHTML = eyeOpenSVG);
 
     function togglePassword(inputId, btn) {
@@ -235,107 +234,194 @@
     }
 
     function switchAdminMode(mode, btn) {
-        document.querySelectorAll('#admin-section .tab-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
+        if (btn) {
+            document.querySelectorAll('#admin-section .tab-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+        }
         document.getElementById('admin-login-form').classList.toggle('hidden', mode !== 'login');
         document.getElementById('admin-register-form').classList.toggle('hidden', mode !== 'register');
     }
 
+    // User Login
     document.getElementById('user-login-form').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const res = await fetch('/api/user/login', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                email: document.getElementById('ul-email').value,
-                username: document.getElementById('ul-username').value,
-                password: document.getElementById('ul-password').value
-            })
-        });
-        const data = await res.json();
-        if (res.ok) {
-            localStorage.setItem('user', JSON.stringify(data));
-            window.location.href = 'user.html';
-        } else {
-            document.getElementById('ul-msg').style.color = '#dc2626';
-            document.getElementById('ul-msg').innerText = data.message;
+        const msgEl = document.getElementById('ul-msg');
+        msgEl.style.color = '#64748b';
+        msgEl.innerText = 'Logging in...';
+
+        try {
+            const res = await fetch('/api/user/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    email: document.getElementById('ul-email').value.trim(),
+                    username: document.getElementById('ul-username').value.trim(),
+                    password: document.getElementById('ul-password').value
+                })
+            });
+            const data = await res.json();
+            if (res.ok) {
+                localStorage.setItem('user', JSON.stringify(data));
+                window.location.href = 'user.html';
+            } else {
+                msgEl.style.color = '#dc2626';
+                msgEl.innerText = data.message;
+            }
+        } catch (err) {
+            msgEl.style.color = '#dc2626';
+            msgEl.innerText = 'Cannot reach server. Wait a few seconds and try again.';
         }
     });
 
+    // User Register
     document.getElementById('user-register-form').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const res = await fetch('/api/user/register', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                email: document.getElementById('ur-email').value,
-                username: document.getElementById('ur-username').value,
-                password: document.getElementById('ur-password').value
-            })
-        });
-        const data = await res.json();
         const msgEl = document.getElementById('ur-msg');
-        msgEl.style.color = res.ok ? '#059669' : '#dc2626';
-        msgEl.innerText = data.message;
-        if (res.ok) e.target.reset();
-    });
+        const email = document.getElementById('ur-email').value.trim();
+        const username = document.getElementById('ur-username').value.trim();
+        const password = document.getElementById('ur-password').value;
 
-    document.getElementById('user-forgot-form').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const res = await fetch('/api/user/forgot-password', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                email: document.getElementById('uf-email').value,
-                username: document.getElementById('uf-username').value,
-                newPassword: document.getElementById('uf-password').value
-            })
-        });
-        const data = await res.json();
-        const msgEl = document.getElementById('uf-msg');
-        msgEl.style.color = res.ok ? '#059669' : '#dc2626';
-        msgEl.innerText = data.message;
-    });
+        if (password.length < 8) {
+            msgEl.style.color = '#dc2626';
+            msgEl.innerText = 'Password must be at least 8 characters/digits.';
+            return;
+        }
 
-    document.getElementById('admin-login-form').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const res = await fetch('/api/admin/login', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                username: document.getElementById('al-username').value,
-                password: document.getElementById('al-password').value
-            })
-        });
-        const data = await res.json();
-        if (res.ok) {
-            localStorage.setItem('admin', JSON.stringify(data));
-            window.location.href = 'admin.html';
-        } else {
-            document.getElementById('al-msg').style.color = '#dc2626';
-            document.getElementById('al-msg').innerText = data.message;
+        msgEl.style.color = '#64748b';
+        msgEl.innerText = 'Creating account...';
+
+        try {
+            const res = await fetch('/api/user/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, username, password })
+            });
+            const data = await res.json();
+            msgEl.style.color = res.ok ? '#059669' : '#dc2626';
+            msgEl.innerText = data.message;
+            if (res.ok) {
+                e.target.reset();
+                // Pre-fill login fields & switch to login tab after 1 second
+                document.getElementById('ul-email').value = email;
+                document.getElementById('ul-username').value = username;
+                setTimeout(() => {
+                    switchUserMode('login', document.getElementById('user-tab-login'));
+                    document.getElementById('ul-msg').style.color = '#059669';
+                    document.getElementById('ul-msg').innerText = 'Account created! Enter your password to login.';
+                }, 900);
+            }
+        } catch (err) {
+            msgEl.style.color = '#dc2626';
+            msgEl.innerText = 'Server error while registering.';
         }
     });
 
+    // User Forgot Password
+    document.getElementById('user-forgot-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const msgEl = document.getElementById('uf-msg');
+        const newPassword = document.getElementById('uf-password').value;
+
+        if (newPassword.length < 8) {
+            msgEl.style.color = '#dc2626';
+            msgEl.innerText = 'New password must be at least 8 characters/digits.';
+            return;
+        }
+
+        try {
+            const res = await fetch('/api/user/forgot-password', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    email: document.getElementById('uf-email').value.trim(),
+                    username: document.getElementById('uf-username').value.trim(),
+                    newPassword
+                })
+            });
+            const data = await res.json();
+            msgEl.style.color = res.ok ? '#059669' : '#dc2626';
+            msgEl.innerText = data.message;
+        } catch (err) {
+            msgEl.style.color = '#dc2626';
+            msgEl.innerText = 'Server error while updating password.';
+        }
+    });
+
+    // Admin Login
+    document.getElementById('admin-login-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const msgEl = document.getElementById('al-msg');
+        msgEl.style.color = '#64748b';
+        msgEl.innerText = 'Logging in...';
+
+        try {
+            const res = await fetch('/api/admin/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    username: document.getElementById('al-username').value.trim(),
+                    password: document.getElementById('al-password').value
+                })
+            });
+            const data = await res.json();
+            if (res.ok) {
+                localStorage.setItem('admin', JSON.stringify(data));
+                window.location.href = 'admin.html';
+            } else {
+                msgEl.style.color = '#dc2626';
+                msgEl.innerText = data.message;
+            }
+        } catch (err) {
+            msgEl.style.color = '#dc2626';
+            msgEl.innerText = 'Cannot reach server. Please try again.';
+        }
+    });
+
+    // Admin Register
     document.getElementById('admin-register-form').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const res = await fetch('/api/admin/register', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                bankName: document.getElementById('ar-name').value,
-                city: document.getElementById('ar-city').value,
-                contact: document.getElementById('ar-contact').value,
-                email: document.getElementById('ar-email').value,
-                username: document.getElementById('ar-username').value,
-                password: document.getElementById('ar-password').value
-            })
-        });
-        const data = await res.json();
         const msgEl = document.getElementById('ar-msg');
-        msgEl.style.color = res.ok ? '#059669' : '#dc2626';
-        msgEl.innerText = data.message;
-        if (res.ok) e.target.reset();
+        const username = document.getElementById('ar-username').value.trim();
+        const password = document.getElementById('ar-password').value;
+
+        if (password.length < 8) {
+            msgEl.style.color = '#dc2626';
+            msgEl.innerText = 'Password must be at least 8 characters/digits.';
+            return;
+        }
+
+        msgEl.style.color = '#64748b';
+        msgEl.innerText = 'Registering Blood Bank...';
+
+        try {
+            const res = await fetch('/api/admin/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    bankName: document.getElementById('ar-name').value.trim(),
+                    city: document.getElementById('ar-city').value.trim(),
+                    contact: document.getElementById('ar-contact').value.trim(),
+                    email: document.getElementById('ar-email').value.trim(),
+                    username,
+                    password
+                })
+            });
+            const data = await res.json();
+            msgEl.style.color = res.ok ? '#059669' : '#dc2626';
+            msgEl.innerText = data.message;
+            if (res.ok) {
+                e.target.reset();
+                document.getElementById('al-username').value = username;
+                setTimeout(() => {
+                    switchAdminMode('login', document.getElementById('admin-tab-login'));
+                    document.getElementById('al-msg').style.color = '#059669';
+                    document.getElementById('al-msg').innerText = 'Blood Bank registered! Enter password to login.';
+                }, 900);
+            }
+        } catch (err) {
+            msgEl.style.color = '#dc2626';
+            msgEl.innerText = 'Server error while registering.';
+        }
     });
 </script>
 </body>
