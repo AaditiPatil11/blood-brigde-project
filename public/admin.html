@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>BloodBridge | Admin Blood Bank Dashboard</title>
     <link rel="stylesheet" href="style.css">
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
 
@@ -18,6 +19,7 @@
 
     <div class="stats-grid" id="stats-grid"></div>
 
+    <!-- Enter Blood Details Form -->
     <div class="card">
         <h2>Enter Blood Details</h2>
         <form id="blood-details-form">
@@ -68,6 +70,7 @@
         </form>
     </div>
 
+    <!-- Show Present Inventory Details -->
     <div class="card">
         <h2>Show Present Details (Blood Inventory)</h2>
         <table>
@@ -80,15 +83,19 @@
                     <th>Expiry</th>
                     <th>Screening</th>
                     <th>Status</th>
-                    <th>Reduce Qty / Delete</th>
+                    <th>Manage Stock (+Add / -Reduce / Toggle / Delete)</th>
                 </tr>
             </thead>
             <tbody id="inventory-body"></tbody>
         </table>
     </div>
 
+    <!-- Incoming User Requests -->
     <div class="card">
-        <h3>User Blood Requests</h3>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:10px;">
+            <h3 style="margin:0;">User Blood Requests</h3>
+            <input type="text" id="req-search" placeholder="Search patient, city, or blood group..." style="max-width:280px;" oninput="renderRequests()">
+        </div>
         <table>
             <thead>
                 <tr>
@@ -105,16 +112,76 @@
             <tbody id="requests-body"></tbody>
         </table>
     </div>
+
+    <!-- Danger Zone: Delete Blood Bank Account -->
+    <div class="card danger-zone">
+        <h3 style="color:#991b1b;">Blood Bank Account (Danger Zone)</h3>
+        <p style="font-size:0.9rem; color:#7f1d1d; margin-bottom:12px;">
+            Permanently delete this Blood Bank account (<b><span id="bank-email-label"></span></b>) and all of its blood inventory records from the database.
+        </p>
+        <button class="btn btn-small btn-danger-solid" onclick="deleteBankAccount()">🗑️ Delete Blood Bank Account</button>
+    </div>
 </div>
 
 <script>
     const admin = JSON.parse(localStorage.getItem('admin'));
     if (!admin || !admin.bankId) window.location.href = 'index.html';
     document.getElementById('bank-title').innerText = admin.bankName;
+    document.getElementById('bank-email-label').innerText = admin.email;
+
+    let allRequests = [];
 
     function logout() {
+        if (window.google?.accounts?.id) google.accounts.id.disableAutoSelect();
         localStorage.removeItem('admin');
         window.location.href = 'index.html';
+    }
+
+    async function deleteBankAccount() {
+        if (!confirm('Are you sure you want to PERMANENTLY delete your Blood Bank account and ALL blood inventory?')) return;
+        const res = await fetch(`/api/admin/account/${admin.bankId}`, { method: 'DELETE' });
+        const data = await res.json();
+        alert(data.message);
+        if (res.ok) logout();
+    }
+
+    function renderRequests() {
+        const q = (document.getElementById('req-search').value || '').toLowerCase();
+        const filtered = allRequests.filter(r =>
+            r.patient_name.toLowerCase().includes(q) ||
+            r.city.toLowerCase().includes(q) ||
+            r.blood_group.toLowerCase().includes(q)
+        );
+
+        document.getElementById('requests-body').innerHTML = filtered.map(r => {
+            const availBadge = r.availability_status === 'Available'
+                ? `<span class="badge badge-green">Available</span>`
+                : `<span class="badge badge-red">Not Available</span>`;
+
+            let colBadge = `<span class="badge badge-gray">${r.collection_status || 'Unavailable'}</span>`;
+            if (r.collection_status === 'Collected') {
+                colBadge = `<span class="badge badge-green">Collected (${r.unit_id || ''})</span>`;
+            } else if (r.collection_status === 'Pending') {
+                colBadge = `<span class="badge badge-amber">Pending</span>`;
+            }
+
+            const actionCell = (r.availability_status === 'Available' && r.collection_status === 'Pending')
+                ? `<button class="btn btn-small btn-green" onclick="markCollected(${r.request_id})">Mark Collected</button>`
+                : `<span style="color:#94a3b8; font-size:0.85rem;">—</span>`;
+
+            return `
+                <tr>
+                    <td>${r.patient_name}</td>
+                    <td>${r.city}</td>
+                    <td>${r.contact}</td>
+                    <td><b>${r.blood_group}</b></td>
+                    <td>${r.units_required}</td>
+                    <td>${availBadge}</td>
+                    <td>${colBadge}</td>
+                    <td>${actionCell}</td>
+                </tr>
+            `;
+        }).join('');
     }
 
     async function loadDashboard() {
@@ -149,9 +216,19 @@
                 <div class="stat-card"><div class="stat-label">Collected Requests</div><div class="stat-value">${collectedReqs}</div></div>
             `;
 
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
             document.getElementById('inventory-body').innerHTML = data.inventory.map(item => {
                 const screenBadge = item.screening_status === 'Safe' ? 'badge-green' : (item.screening_status === 'Pending' ? 'badge-amber' : 'badge-red');
                 const availBadge = item.available_status === 'Available' ? 'badge-green' : 'badge-red';
+
+                const expStr = String(item.expiry_date).split('T')[0];
+                const expDate = new Date(expStr + 'T00:00:00');
+                const diffDays = Math.ceil((expDate - today) / (1000 * 60 * 60 * 24));
+                let expTag = '';
+                if (diffDays < 0) expTag = `<br><span class="badge badge-red">EXPIRED</span>`;
+                else if (diffDays <= 7) expTag = `<br><span class="badge badge-amber">Expiring in ${diffDays}d</span>`;
 
                 return `
                     <tr>
@@ -159,13 +236,15 @@
                         <td><b>${item.blood_group}</b></td>
                         <td><b>${item.available_quantity}</b></td>
                         <td>${String(item.collection_date).split('T')[0]}</td>
-                        <td>${String(item.expiry_date).split('T')[0]}</td>
+                        <td>${expStr}${expTag}</td>
                         <td><span class="badge ${screenBadge}">${item.screening_status}</span></td>
                         <td><span class="badge ${availBadge}">${item.available_status}</span></td>
                         <td>
                             <div class="action-row">
-                                <input type="number" class="qty-mini" id="red-${item.unit_id}" min="1" max="${item.available_quantity}" value="1" ${item.available_quantity === 0 ? 'disabled' : ''}>
-                                <button class="btn btn-small btn-amber" onclick="reduceUnit('${item.unit_id}')" ${item.available_quantity === 0 ? 'disabled' : ''}>Reduce</button>
+                                <input type="number" class="qty-mini" id="qty-${item.unit_id}" min="1" value="1">
+                                <button class="btn btn-small btn-blue" onclick="restockUnit('${item.unit_id}')">+Add</button>
+                                <button class="btn btn-small btn-amber" onclick="reduceUnit('${item.unit_id}')" ${item.available_quantity === 0 ? 'disabled' : ''}>-Reduce</button>
+                                <button class="btn btn-small" style="background:#475569;" onclick="toggleStatus('${item.unit_id}')">Toggle</button>
                                 <button class="btn btn-small btn-outline-danger" onclick="deleteUnit('${item.unit_id}')">Delete</button>
                             </div>
                         </td>
@@ -173,49 +252,43 @@
                 `;
             }).join('');
 
-            document.getElementById('requests-body').innerHTML = data.requests.map(r => {
-                const availBadge = r.availability_status === 'Available'
-                    ? `<span class="badge badge-green">Available</span>`
-                    : `<span class="badge badge-red">Not Available</span>`;
-
-                let colBadge = `<span class="badge badge-gray">${r.collection_status || 'Unavailable'}</span>`;
-                if (r.collection_status === 'Collected') {
-                    colBadge = `<span class="badge badge-green">Collected (${r.unit_id || ''})</span>`;
-                } else if (r.collection_status === 'Pending') {
-                    colBadge = `<span class="badge badge-amber">Pending</span>`;
-                }
-
-                const actionCell = (r.availability_status === 'Available' && r.collection_status === 'Pending')
-                    ? `<button class="btn btn-small btn-green" onclick="markCollected(${r.request_id})">Mark Collected</button>`
-                    : `<span style="color:#94a3b8; font-size:0.85rem;">—</span>`;
-
-                return `
-                    <tr>
-                        <td>${r.patient_name}</td>
-                        <td>${r.city}</td>
-                        <td>${r.contact}</td>
-                        <td><b>${r.blood_group}</b></td>
-                        <td>${r.units_required}</td>
-                        <td>${availBadge}</td>
-                        <td>${colBadge}</td>
-                        <td>${actionCell}</td>
-                    </tr>
-                `;
-            }).join('');
+            allRequests = data.requests;
+            renderRequests();
         } catch (err) {
             document.getElementById('bank-info-card').innerHTML = `<p style="color:red;">Cannot connect to server.</p>`;
         }
     }
 
-    async function reduceUnit(unitId) {
-        const amount = document.getElementById(`red-${unitId}`).value;
-        const res = await fetch(`/api/admin/blood-details/${unitId}/reduce`, {
+    async function restockUnit(unitId) {
+        const amount = document.getElementById(`qty-${unitId}`).value;
+        const res = await fetch(`/api/admin/blood-details/${unitId}/restock`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ amount })
+            body: JSON.stringify({ amount, bankId: admin.bankId })
         });
         const data = await res.json();
         if (!res.ok) alert(data.message);
+        loadDashboard();
+    }
+
+    async function reduceUnit(unitId) {
+        const amount = document.getElementById(`qty-${unitId}`).value;
+        const res = await fetch(`/api/admin/blood-details/${unitId}/reduce`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ amount, bankId: admin.bankId })
+        });
+        const data = await res.json();
+        if (!res.ok) alert(data.message);
+        loadDashboard();
+    }
+
+    async function toggleStatus(unitId) {
+        await fetch(`/api/admin/blood-details/${unitId}/toggle`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ bankId: admin.bankId })
+        });
         loadDashboard();
     }
 
@@ -240,7 +313,6 @@
         const msgEl = document.getElementById('bd-msg');
         msgEl.style.color = '#64748b';
         msgEl.innerText = 'Saving blood details...';
-
         try {
             const res = await fetch('/api/admin/blood-details', {
                 method: 'POST',
