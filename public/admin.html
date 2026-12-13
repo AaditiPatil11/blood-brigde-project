@@ -14,13 +14,10 @@
 </header>
 
 <div class="container">
-    <!-- Present Blood Bank Details -->
-    <div class="card" id="bank-info-card"></div>
+    <div class="card" id="bank-info-card">Loading Blood Bank details...</div>
 
-    <!-- Summary Stats -->
     <div class="stats-grid" id="stats-grid"></div>
 
-    <!-- Enter Blood Details Form -->
     <div class="card">
         <h2>Enter Blood Details</h2>
         <form id="blood-details-form">
@@ -71,7 +68,6 @@
         </form>
     </div>
 
-    <!-- Show Present Inventory Details -->
     <div class="card">
         <h2>Show Present Details (Blood Inventory)</h2>
         <table>
@@ -91,7 +87,6 @@
         </table>
     </div>
 
-    <!-- Incoming User Requests -->
     <div class="card">
         <h3>User Blood Requests</h3>
         <table>
@@ -114,7 +109,7 @@
 
 <script>
     const admin = JSON.parse(localStorage.getItem('admin'));
-    if (!admin) window.location.href = 'index.html';
+    if (!admin || !admin.bankId) window.location.href = 'index.html';
     document.getElementById('bank-title').innerText = admin.bankName;
 
     function logout() {
@@ -123,79 +118,93 @@
     }
 
     async function loadDashboard() {
-        const res = await fetch(`/api/admin/dashboard/${admin.bankId}`);
-        const data = await res.json();
+        try {
+            const res = await fetch(`/api/admin/dashboard/${admin.bankId}`);
+            const data = await res.json();
 
-        const b = data.bankDetails;
-        document.getElementById('bank-info-card').innerHTML = `
-            <h3>Present Blood Bank Details</h3>
-            <p><b>Name:</b> ${b.bank_name} &nbsp;|&nbsp; <b>City:</b> ${b.city} &nbsp;|&nbsp; <b>Contact:</b> ${b.contact} &nbsp;|&nbsp; <b>Email:</b> ${b.email}</p>
-        `;
-
-        const totalUnits = data.inventory.reduce((s, i) => s + (i.available_status === 'Available' ? i.available_quantity : 0), 0);
-        const pendingReqs = data.requests.filter(r => r.collection_status === 'Pending' && r.availability_status === 'Available').length;
-        const collectedReqs = data.requests.filter(r => r.collection_status === 'Collected').length;
-
-        document.getElementById('stats-grid').innerHTML = `
-            <div class="stat-card"><div class="stat-label">Available Units</div><div class="stat-value">${totalUnits}</div></div>
-            <div class="stat-card"><div class="stat-label">Blood Batches</div><div class="stat-value">${data.inventory.length}</div></div>
-            <div class="stat-card"><div class="stat-label">Pending Pickups</div><div class="stat-value">${pendingReqs}</div></div>
-            <div class="stat-card"><div class="stat-label">Collected Requests</div><div class="stat-value">${collectedReqs}</div></div>
-        `;
-
-        document.getElementById('inventory-body').innerHTML = data.inventory.map(item => {
-            const screenBadge = item.screening_status === 'Safe' ? 'badge-green' : (item.screening_status === 'Pending' ? 'badge-amber' : 'badge-red');
-            const availBadge = item.available_status === 'Available' ? 'badge-green' : 'badge-red';
-
-            return `
-                <tr>
-                    <td><b>${item.unit_id}</b></td>
-                    <td><b>${item.blood_group}</b></td>
-                    <td><b>${item.available_quantity}</b></td>
-                    <td>${String(item.collection_date).split('T')[0]}</td>
-                    <td>${String(item.expiry_date).split('T')[0]}</td>
-                    <td><span class="badge ${screenBadge}">${item.screening_status}</span></td>
-                    <td><span class="badge ${availBadge}">${item.available_status}</span></td>
-                    <td>
-                        <div class="action-row">
-                            <input type="number" class="qty-mini" id="red-${item.unit_id}" min="1" max="${item.available_quantity}" value="1" ${item.available_quantity === 0 ? 'disabled' : ''}>
-                            <button class="btn btn-small btn-amber" onclick="reduceUnit('${item.unit_id}')" ${item.available_quantity === 0 ? 'disabled' : ''}>Reduce</button>
-                            <button class="btn btn-small btn-outline-danger" onclick="deleteUnit('${item.unit_id}')">Delete</button>
-                        </div>
-                    </td>
-                </tr>
-            `;
-        }).join('');
-
-        document.getElementById('requests-body').innerHTML = data.requests.map(r => {
-            const availBadge = r.availability_status === 'Available'
-                ? `<span class="badge badge-green">Available</span>`
-                : `<span class="badge badge-red">Not Available</span>`;
-
-            let colBadge = `<span class="badge badge-gray">${r.collection_status || 'Unavailable'}</span>`;
-            if (r.collection_status === 'Collected') {
-                colBadge = `<span class="badge badge-green">Collected (${r.unit_id || ''})</span>`;
-            } else if (r.collection_status === 'Pending') {
-                colBadge = `<span class="badge badge-amber">Pending</span>`;
+            if (res.status === 404) {
+                alert(data.message);
+                logout();
+                return;
+            }
+            if (!res.ok) {
+                document.getElementById('bank-info-card').innerHTML = `<p style="color:red;">Error: ${data.message}</p>`;
+                return;
             }
 
-            const actionCell = (r.availability_status === 'Available' && r.collection_status === 'Pending')
-                ? `<button class="btn btn-small btn-green" onclick="markCollected(${r.request_id})">Mark Collected</button>`
-                : `<span style="color:#94a3b8; font-size:0.85rem;">—</span>`;
-
-            return `
-                <tr>
-                    <td>${r.patient_name}</td>
-                    <td>${r.city}</td>
-                    <td>${r.contact}</td>
-                    <td><b>${r.blood_group}</b></td>
-                    <td>${r.units_required}</td>
-                    <td>${availBadge}</td>
-                    <td>${colBadge}</td>
-                    <td>${actionCell}</td>
-                </tr>
+            const b = data.bankDetails;
+            document.getElementById('bank-info-card').innerHTML = `
+                <h3>Present Blood Bank Details</h3>
+                <p><b>Name:</b> ${b.bank_name} &nbsp;|&nbsp; <b>City:</b> ${b.city} &nbsp;|&nbsp; <b>Contact:</b> ${b.contact} &nbsp;|&nbsp; <b>Email:</b> ${b.email}</p>
             `;
-        }).join('');
+
+            const totalUnits = data.inventory.reduce((s, i) => s + (i.available_status === 'Available' ? i.available_quantity : 0), 0);
+            const pendingReqs = data.requests.filter(r => r.collection_status === 'Pending' && r.availability_status === 'Available').length;
+            const collectedReqs = data.requests.filter(r => r.collection_status === 'Collected').length;
+
+            document.getElementById('stats-grid').innerHTML = `
+                <div class="stat-card"><div class="stat-label">Available Units</div><div class="stat-value">${totalUnits}</div></div>
+                <div class="stat-card"><div class="stat-label">Blood Batches</div><div class="stat-value">${data.inventory.length}</div></div>
+                <div class="stat-card"><div class="stat-label">Pending Pickups</div><div class="stat-value">${pendingReqs}</div></div>
+                <div class="stat-card"><div class="stat-label">Collected Requests</div><div class="stat-value">${collectedReqs}</div></div>
+            `;
+
+            document.getElementById('inventory-body').innerHTML = data.inventory.map(item => {
+                const screenBadge = item.screening_status === 'Safe' ? 'badge-green' : (item.screening_status === 'Pending' ? 'badge-amber' : 'badge-red');
+                const availBadge = item.available_status === 'Available' ? 'badge-green' : 'badge-red';
+
+                return `
+                    <tr>
+                        <td><b>${item.unit_id}</b></td>
+                        <td><b>${item.blood_group}</b></td>
+                        <td><b>${item.available_quantity}</b></td>
+                        <td>${String(item.collection_date).split('T')[0]}</td>
+                        <td>${String(item.expiry_date).split('T')[0]}</td>
+                        <td><span class="badge ${screenBadge}">${item.screening_status}</span></td>
+                        <td><span class="badge ${availBadge}">${item.available_status}</span></td>
+                        <td>
+                            <div class="action-row">
+                                <input type="number" class="qty-mini" id="red-${item.unit_id}" min="1" max="${item.available_quantity}" value="1" ${item.available_quantity === 0 ? 'disabled' : ''}>
+                                <button class="btn btn-small btn-amber" onclick="reduceUnit('${item.unit_id}')" ${item.available_quantity === 0 ? 'disabled' : ''}>Reduce</button>
+                                <button class="btn btn-small btn-outline-danger" onclick="deleteUnit('${item.unit_id}')">Delete</button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            document.getElementById('requests-body').innerHTML = data.requests.map(r => {
+                const availBadge = r.availability_status === 'Available'
+                    ? `<span class="badge badge-green">Available</span>`
+                    : `<span class="badge badge-red">Not Available</span>`;
+
+                let colBadge = `<span class="badge badge-gray">${r.collection_status || 'Unavailable'}</span>`;
+                if (r.collection_status === 'Collected') {
+                    colBadge = `<span class="badge badge-green">Collected (${r.unit_id || ''})</span>`;
+                } else if (r.collection_status === 'Pending') {
+                    colBadge = `<span class="badge badge-amber">Pending</span>`;
+                }
+
+                const actionCell = (r.availability_status === 'Available' && r.collection_status === 'Pending')
+                    ? `<button class="btn btn-small btn-green" onclick="markCollected(${r.request_id})">Mark Collected</button>`
+                    : `<span style="color:#94a3b8; font-size:0.85rem;">—</span>`;
+
+                return `
+                    <tr>
+                        <td>${r.patient_name}</td>
+                        <td>${r.city}</td>
+                        <td>${r.contact}</td>
+                        <td><b>${r.blood_group}</b></td>
+                        <td>${r.units_required}</td>
+                        <td>${availBadge}</td>
+                        <td>${colBadge}</td>
+                        <td>${actionCell}</td>
+                    </tr>
+                `;
+            }).join('');
+        } catch (err) {
+            document.getElementById('bank-info-card').innerHTML = `<p style="color:red;">Cannot connect to server.</p>`;
+        }
     }
 
     async function reduceUnit(unitId) {
@@ -228,27 +237,35 @@
 
     document.getElementById('blood-details-form').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const res = await fetch('/api/admin/blood-details', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                unitId: document.getElementById('bd-unit-id').value,
-                bankId: admin.bankId,
-                bloodGroup: document.getElementById('bd-group').value,
-                availableQuantity: document.getElementById('bd-qty').value,
-                collectionDate: document.getElementById('bd-collection').value,
-                expiryDate: document.getElementById('bd-expiry').value,
-                screeningStatus: document.getElementById('bd-screening').value,
-                availableStatus: document.getElementById('bd-available').value
-            })
-        });
-        const data = await res.json();
         const msgEl = document.getElementById('bd-msg');
-        msgEl.style.color = res.ok ? '#059669' : '#dc2626';
-        msgEl.innerText = data.message;
-        if (res.ok) {
-            e.target.reset();
-            loadDashboard();
+        msgEl.style.color = '#64748b';
+        msgEl.innerText = 'Saving blood details...';
+
+        try {
+            const res = await fetch('/api/admin/blood-details', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    unitId: document.getElementById('bd-unit-id').value.trim(),
+                    bankId: admin.bankId,
+                    bloodGroup: document.getElementById('bd-group').value,
+                    availableQuantity: document.getElementById('bd-qty').value,
+                    collectionDate: document.getElementById('bd-collection').value,
+                    expiryDate: document.getElementById('bd-expiry').value,
+                    screeningStatus: document.getElementById('bd-screening').value,
+                    availableStatus: document.getElementById('bd-available').value
+                })
+            });
+            const data = await res.json();
+            msgEl.style.color = res.ok ? '#059669' : '#dc2626';
+            msgEl.innerText = data.message;
+            if (res.ok) {
+                e.target.reset();
+                loadDashboard();
+            }
+        } catch (err) {
+            msgEl.style.color = '#dc2626';
+            msgEl.innerText = 'Cannot connect to server.';
         }
     });
 
