@@ -78,7 +78,6 @@
                     <th>Units</th>
                     <th>Availability</th>
                     <th>Collection Status</th>
-                    <th>Action</th>
                 </tr>
             </thead>
             <tbody id="history-body"></tbody>
@@ -137,19 +136,11 @@
         resultArea.classList.remove('hidden');
 
         if (data.totalAvailableUnits >= data.unitsRequired) {
-            let bankList = data.matchingBanks.map(b => {
-                const canFulfill = b.available_quantity >= data.unitsRequired;
-                const actionBtn = canFulfill
-                    ? `<button class="btn btn-small btn-green" style="margin-left:10px;" onclick="collectBlood(${data.requestId}, '${b.unit_id}', ${b.bank_id}, ${data.unitsRequired})">Collect ${data.unitsRequired} Unit(s)</button>`
-                    : `<span style="color:#64748b; font-size:0.85rem; margin-left:8px;">(Partial stock — Admin can combine units)</span>`;
-
-                return `
-                    <li style="margin-bottom:10px;">
-                        <b>${b.bank_name}</b> (${b.bank_city}) — Contact: ${b.bank_contact} | Available: <b>${b.available_quantity}</b> (Unit: ${b.unit_id})
-                        ${actionBtn}
-                    </li>
-                `;
-            }).join('');
+            let bankList = data.matchingBanks.map(b => `
+                <li style="margin-bottom:8px;">
+                    <b>${b.bank_name}</b> (${b.bank_city}) — Contact: <b>${b.bank_contact}</b> | Available: <b>${b.available_quantity}</b> unit(s) (Unit: ${b.unit_id})
+                </li>
+            `).join('');
 
             resultArea.innerHTML = `
                 <div class="status-box available">
@@ -163,17 +154,6 @@
                     Status: NOT AVAILABLE (Found ${data.totalAvailableUnits} safe units, which is less than required). If a Blood Bank adds this later, your status below will automatically update to Available!
                 </div>
             `;
-        }
-    }
-
-    async function findBanksForRequest(requestId) {
-        const res = await fetch(`/api/user/matching-banks/${requestId}`);
-        const data = await res.json();
-        if (res.ok) {
-            renderBankMatches(data);
-            window.scrollTo({ top: 150, behavior: 'smooth' });
-        } else {
-            alert(data.message);
         }
     }
 
@@ -193,10 +173,6 @@
                     colBadge = `<span class="badge badge-amber">Pending Pickup</span>`;
                 }
 
-                const actionCell = (r.availability_status === 'Available' && r.collection_status === 'Pending')
-                    ? `<button class="btn btn-small btn-green" onclick="findBanksForRequest(${r.request_id})">Collect Blood</button>`
-                    : `<span style="color:#94a3b8;">—</span>`;
-
                 return `
                     <tr>
                         <td>${r.patient_name}</td>
@@ -206,28 +182,11 @@
                         <td>${r.units_required}</td>
                         <td>${availBadge}</td>
                         <td>${colBadge}</td>
-                        <td>${actionCell}</td>
                     </tr>
                 `;
             }).join('');
         } catch (err) {
             console.error(err);
-        }
-    }
-
-    async function collectBlood(requestId, unitId, bankId, unitsToCollect) {
-        const res = await fetch('/api/user/collect-blood', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ requestId, unitId, bankId, unitsToCollect })
-        });
-        const data = await res.json();
-        if (res.ok) {
-            document.getElementById('result-area').innerHTML = `<div class="status-box available">✅ ${data.message}</div>`;
-            loadHistory();
-            loadStockBoard();
-        } else {
-            alert(data.message);
         }
     }
 
